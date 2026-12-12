@@ -1,0 +1,170 @@
+---
+layout: false
+sitemap: false
+---
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<meta name="robots" content="noindex">
+<title>How far apart are two samples with the same row number?</title>
+<style>
+* { box-sizing: border-box }
+body {
+  margin: 0;
+  color: #17314b;
+  background: #f3f7fc;
+  font: 15px/1.35 "Segoe UI", system-ui, sans-serif;
+  font-variant-numeric: tabular-nums;
+}
+main { max-width: 1000px; margin: auto; padding: 18px clamp(12px, 3vw, 26px) }
+header, .bar, .choices { display: flex; align-items: center; justify-content: space-between; gap: 8px }
+label { font-weight: 700; font-size: 19px }
+#gap { font-size: 14px; color: #654696; font-weight: 600 }
+button {
+  background: white; border: 1px solid #bdcce1; border-radius: 8px;
+  color: #254365; cursor: pointer; font: inherit; padding: 5px 11px;
+}
+button:hover, button[aria-pressed=true] { border-color: #235aaf; background: #e2edff; color: #174992 }
+button:disabled { opacity: .4; cursor: default }
+button:focus-visible, input:focus-visible { outline: 3px solid #285cad; outline-offset: 2px }
+.bar { margin: 8px 0 6px }
+.bar button { width: 36px; height: 34px; padding: 0; font-size: 20px; flex-shrink: 0 }
+input { width: 100%; margin: 0 5px; cursor: pointer; accent-color: #245db7 }
+.choices { justify-content: flex-start; font-size: 13px }
+.choices span { color: #435b78; margin-right: 4px }
+canvas { display: block; width: 100%; height: 173px; margin: 10px 0 }
+#readout { display: grid; grid-template-columns: 1fr 1fr; gap: 10px }
+.result { padding: 8px 12px; border-left: 4px solid; background: white; border-radius: 6px }
+.result div { font-size: 13px; font-weight: 650 }
+.result strong { display: block; margin: 2px 0; font-size: 19px }
+.result span { color: #425975 }
+#position { color: #ad411e; border-left-style: dashed }
+#exact { color: #006d62 }
+@media (max-width: 470px) {
+  main { padding: 12px 9px }
+  label { font-size: 16px }
+  #gap, .choices { font-size: 12px }
+  .choices { gap: 5px }
+  .choices button { padding: 6px 9px }
+  #readout { gap: 6px }
+  .result { padding: 7px; font-size: 13px }
+  .result strong { font-size: 16px }
+}
+</style>
+</head>
+<body>
+<main>
+<header>
+  <label for="frame">PB frame <span id="number">101</span></label>
+  <span id="gap">15.00 ns apart</span>
+</header>
+<div class="bar">
+  <button type="button" id="back" aria-label="Previous frame">−</button>
+  <input id="frame" type="range" min="1" max="321" step="1" value="101" aria-describedby="readout">
+  <button type="button" id="next" aria-label="Next frame">+</button>
+</div>
+<div class="choices">
+  <span>Jump to frame</span>
+  <button type="button">1</button><button type="button">2</button>
+  <button type="button">101</button><button type="button">321</button>
+</div>
+<canvas role="img" aria-label="The orange marker follows MD row order. The green marker follows the energy timestamp. An open circle marks a time with no MD sample."></canvas>
+<div id="readout" aria-live="polite" aria-atomic="true">
+  <div class="result" id="position"><div>By row order</div><strong>30.00 ns</strong><span>44 contacts</span></div>
+  <div class="result" id="exact"><div>By timestamp</div><strong>45.00 ns</strong><span>0 contacts</span></div>
+</div>
+<noscript>Frame 101 is shown. Enable JavaScript to change frames.</noscript>
+</main>
+<script>
+const find = selector => document.querySelector(selector);
+const canvas = find('canvas');
+const slider = find('#frame');
+const jumps = document.querySelectorAll('.choices button');
+const fmt = ps => (ps / 1000).toFixed(2) + ' ns';
+
+// The four illustrative observations quoted in the article. All times are in ps.
+const observations = new Map([[20000, 52], [30000, 44], [45000, 0], [100000, 21]]);
+const start = 20000, end = 100000, mdStep = 100, pbStep = 250;
+
+function draw(rowTime, pbTime, matched) {
+  const scale = window.devicePixelRatio || 1;
+  const w = canvas.clientWidth, h = canvas.clientHeight;
+  canvas.width = w * scale;
+  canvas.height = h * scale;
+  const ctx = canvas.getContext('2d');
+  ctx.scale(scale, scale);
+  const x = t => 17 + (w - 36) * (t - start) / (end - start);
+  ctx.font = '12px system-ui, sans-serif';
+  ctx.textAlign = 'center';
+  for (let time = start; time <= end; time += w < 500 ? 20000 : 10000) {
+    ctx.fillStyle = '#d9e3f0';
+    ctx.fillRect(x(time), 28, 1, 115);
+    ctx.fillStyle = '#415976';
+    ctx.fillText(time / 1000, x(time), h - 8);
+  }
+  ctx.textAlign = 'right';
+  ctx.fillText('Time (ns)', w - 3, 16);
+  ctx.fillStyle = '#7958ad1c';
+  ctx.fillRect(x(rowTime), 45, x(pbTime) - x(rowTime), 74);
+  function lane(time, y, color, label, filled) {
+    ctx.textAlign = 'left';
+    ctx.fillStyle = color;
+    ctx.font = '600 13px system-ui, sans-serif';
+    ctx.fillText(label, 4, y - 28);
+    ctx.fillStyle = '#bbcce0';
+    ctx.fillRect(x(start), y - 1, x(end) - x(start), 2);
+    ctx.fillStyle = color;
+    ctx.fillRect(x(start), y - 2, x(time) - x(start), 4);
+    ctx.strokeStyle = color;
+    ctx.lineWidth = 1.5;
+    ctx.setLineDash([3, 4]);
+    ctx.beginPath();
+    ctx.moveTo(x(time), y);
+    if (y === 45) {
+      ctx.lineTo(x(time), 73);
+      ctx.moveTo(x(time), 100);
+    }
+    ctx.lineTo(x(time), 145);
+    ctx.stroke();
+    ctx.setLineDash([]);
+    ctx.beginPath();
+    ctx.arc(x(time), y, 6, 0, 2 * Math.PI);
+    ctx.fillStyle = filled ? color : '#fff';
+    ctx.fill();
+    ctx.lineWidth = 2.5;
+    ctx.stroke();
+  }
+  lane(rowTime, 45, '#ad411e', 'MD every 100 ps', true);
+  lane(pbTime, 119, '#006d62', 'MM/PBSA every 250 ps', matched);
+}
+
+function update() {
+  const frame = Number(slider.value);
+  const rowTime = start + (frame - 1) * mdStep;
+  const pbTime = start + (frame - 1) * pbStep;
+  find('#number').textContent = frame;
+  find('#gap').textContent = fmt(pbTime - rowTime) + ' apart';
+  find('#back').disabled = frame === 1;
+  find('#next').disabled = frame === Number(slider.max);
+  jumps.forEach(button => button.setAttribute('aria-pressed', Number(button.textContent) === frame));
+  for (const [id, time] of [['position', rowTime], ['exact', pbTime]]) {
+    const row = 1 + (time - start) / mdStep;
+    const count = observations.get(time);
+    find('#' + id + ' strong').textContent = fmt(time);
+    find('#' + id + ' span').textContent = count !== undefined
+      ? count + ' contacts'
+      : Number.isInteger(row) ? 'MD row ' + row : 'No MD sample';
+  }
+  draw(rowTime, pbTime, (pbTime - start) % mdStep === 0);
+}
+slider.oninput = update;
+find('#back').onclick = () => { slider.stepDown(); update(); };
+find('#next').onclick = () => { slider.stepUp(); update(); };
+jumps.forEach(b => b.onclick = () => { slider.value = b.textContent; update(); });
+new ResizeObserver(update).observe(canvas);
+update();
+</script>
+</body>
+</html>
