@@ -11,6 +11,12 @@ standalone: true
 opening_note: This tutorial grew out of my graduation project.
 ---
 
+## 北京航空航天大学 毕业设计
+
+有些文章只以英文提供。Some articles are only available in English, and this is one of them.一部の記事は英語でしか利用できません。これもその一つです。
+
+This post shows how I traced a docked pose from AutoDock Vina through a restarted GROMACS run and matched contact counts to MM/PBSA energies by simulation time. The goal is to keep the score with its coordinates, then keep the model number through clustering, and finally join on simulation time.
+
 I can give a ligand 44 extra contacts with one line of Python. All I have to do is pair each energy with the contact count in the same row. You can spot the bug using the timestamps alone.
 
 ```python
